@@ -57,10 +57,11 @@ func ParseProject(io io.IO, filename string) task.Project {
 
 			taskName := node.Arguments[0].Value
 
-			task := task.Task{
-				Name:      taskName,
-				DependsOn: []string{},
-				EnvVars:   make(map[string]string),
+			parsedTask := task.Task{
+				Name:          taskName,
+				DependsOn:     []string{},
+				EnvVars:       make(map[string]string),
+				EnvDirectives: make(map[string]task.EnvDirective),
 			}
 
 			if node.Children != nil {
@@ -69,26 +70,44 @@ func ParseProject(io io.IO, filename string) task.Project {
 					case "cmd":
 						cmd, cmdTemplate := parseCmdNode(child)
 						if cmdTemplate != nil {
-							task.CommandTemplate = cmdTemplate
+							parsedTask.CommandTemplate = cmdTemplate
 						} else {
-							task.Command = cmd
+							parsedTask.Command = cmd
 						}
 					case "description":
 						if len(child.Arguments) > 0 {
-							task.Description = child.Arguments[0].Value
+							parsedTask.Description = child.Arguments[0].Value
 						}
 					case "depends":
 						if child.Children != nil {
 							for _, dep := range child.Children {
 								if dep.Name == "on" && len(dep.Arguments) > 0 {
-									task.DependsOn = append(task.DependsOn, dep.Arguments[0].Value)
+									parsedTask.DependsOn = append(parsedTask.DependsOn, dep.Arguments[0].Value)
 								}
 							}
 						}
 					case "env":
 						// env KEY="value" (property syntax)
+						flags := task.EnvDirective{}
+						for _, directive := range child.Children {
+							if len(directive.Arguments) != 0 || len(directive.Properties) != 0 || len(directive.Children) != 0 {
+								panic(fmt.Sprintf("env directive '%s' must not have arguments or children", directive.Name))
+							}
+							switch directive.Name {
+							case "expose":
+								flags.Expose = true
+							case "execute":
+								flags.Execute = true
+							default:
+								panic(fmt.Sprintf("unknown env directive: %s", directive.Name))
+							}
+						}
 						for _, prop := range child.Properties {
-							task.EnvVars[prop.Key] = prop.Value.Value
+							if flags.Execute && prop.Value.Value == "" {
+								panic(fmt.Sprintf("env '%s': execute requires a non-empty command", prop.Key))
+							}
+							parsedTask.EnvVars[prop.Key] = prop.Value.Value
+							parsedTask.EnvDirectives[prop.Key] = flags
 						}
 					default:
 						panic(fmt.Sprintf("unknown property in task '%s': %s", taskName, child.Name))
@@ -96,7 +115,7 @@ func ParseProject(io io.IO, filename string) task.Project {
 				}
 			}
 
-			config.Tasks.Set(taskName, task)
+			config.Tasks.Set(taskName, parsedTask)
 		}
 	}
 

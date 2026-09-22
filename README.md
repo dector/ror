@@ -60,6 +60,7 @@ Inside a task, you can define the following properties:
 -   `description`: A string describing what the task does.
 -   `cmd`: The command to run.
 -   `depends`: A block listing dependencies using `on`.
+-   `env`: Environment variables passed to the task command.
 
 ### Dependencies
 
@@ -78,6 +79,42 @@ task install {
 ### Command Execution
 
 The `cmd` node specifies the shell command to execute. It supports variable substitution.
+
+### Task environment
+
+A plain `env` value is fixed, even if the same variable exists outside ror:
+
+```kdl
+task serve {
+  env PORT="8080"
+  cmd "./server"
+}
+```
+
+Use `expose` to prefer a **non-empty** external value. If the variable is unset or empty, the configured value is used:
+
+```kdl
+task serve {
+  env PORT="8080" {
+    expose
+  }
+  cmd "./server"
+}
+```
+
+Use `execute` to run the value as a shell command and use its stdout as the environment value (surrounding whitespace is trimmed). With both directives, a non-empty external value skips the command. Without `expose`, the command always runs. An empty command is invalid even if an external value exists. A failed command fails the task.
+
+```kdl
+task build {
+  env REVISION="git rev-parse --short HEAD" {
+    expose
+    execute
+  }
+  cmd "echo $REVISION"
+}
+```
+
+KDL v2 requires child directives on separate lines (or separated with semicolons).
 
 ### Variables
 

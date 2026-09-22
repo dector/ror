@@ -36,6 +36,12 @@ type CommandTemplate struct {
 	Variables []WhereVariable // Top-level where variables
 }
 
+// EnvDirective controls how a task environment value is resolved.
+type EnvDirective struct {
+	Expose  bool
+	Execute bool
+}
+
 type Task struct {
 	Name            string
 	Command         string           // Keep for backward compatibility (simple commands)
@@ -43,6 +49,7 @@ type Task struct {
 	Description     string
 	DependsOn       []string
 	EnvVars         map[string]string // Environment variables for the task
+	EnvDirectives   map[string]EnvDirective
 }
 
 type Project struct {
