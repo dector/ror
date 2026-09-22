@@ -3,7 +3,7 @@ module github.com/dector/ror
 go 1.25.4
 
 require (
-	github.com/dector/kdly v0.0.0-20251130231056-5b5a81e522eb
+	github.com/dector/kdly v0.0.0-20260216085240-bad894b0852c
 	github.com/fatih/color v1.18.0
 	github.com/wk8/go-ordered-map/v2 v2.1.8
 )
