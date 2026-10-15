@@ -67,6 +67,9 @@ func runTask(io io.IO, name string, config taskpkg.Project, args []string, state
 		var finalCommand string
 		var err error
 
+		// Vars come from global and task scope; a task's own vars override globals.
+		baseVars := append(append([]taskpkg.WhereVariable{}, config.Vars...), task.Vars...)
+
 		if task.CommandTemplate != nil {
 			if env.VerbosityLevel >= taskpkg.VerbosityDebug {
 				io.Std().Printf("[DEBUG] Command command before expansion: %s\n", task.CommandTemplate.Template)
@@ -79,9 +82,20 @@ func runTask(io io.IO, name string, config taskpkg.Project, args []string, state
 			}
 
 			// Expand variables in template
-			finalCommand, err = taskpkg.ExpandCommand(io, task.CommandTemplate, env.VerbosityLevel)
+			finalCommand, err = taskpkg.ExpandCommand(io, task.CommandTemplate, baseVars, env.VerbosityLevel)
 			if err != nil {
 				return fmt.Errorf("failed to expand command template for task '%s': %w", name, err)
+			}
+
+			if env.VerbosityLevel >= taskpkg.VerbosityVeryVerbose {
+				io.Std().Printf("Expanded command: %s\n", finalCommand)
+			}
+		} else if len(baseVars) > 0 {
+			// Simple command, but vars may still be referenced in it.
+			template := &taskpkg.CommandTemplate{Template: task.Command}
+			finalCommand, err = taskpkg.ExpandCommand(io, template, baseVars, env.VerbosityLevel)
+			if err != nil {
+				return fmt.Errorf("failed to expand command for task '%s': %w", name, err)
 			}
 
 			if env.VerbosityLevel >= taskpkg.VerbosityVeryVerbose {

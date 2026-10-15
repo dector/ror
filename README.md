@@ -61,6 +61,7 @@ Inside a task, you can define the following properties:
 -   `cmd`: The command to run.
 -   `depends`: A block listing dependencies using `on`.
 -   `env`: Environment variables passed to the task command.
+-   `vars`: Task-level variables that override global `vars` by name.
 
 ### Dependencies
 
@@ -115,6 +116,42 @@ task build {
 ```
 
 KDL v2 requires child directives on separate lines (or separated with semicolons).
+
+### Vars
+
+A `vars` block defines named string values. It can be placed at the top level
+(global) or inside a `task` (task-level). Values are substituted using the same
+`%%variable_name%%` syntax as `where` variables.
+
+```kdl
+vars {
+  hostname "hello"
+  domain "example.com"
+}
+
+task foo {
+  # Task-level vars override globals by name.
+  vars {
+    hostname "world"
+  }
+
+  cmd "ssh %%hostname%%.%%domain%%"
+}
+```
+
+Each entry is a name followed by a single string value. Duplicate names in the
+same block are an error.
+
+Precedence, from lowest to highest:
+
+1. global `vars`
+2. task `vars`
+3. `where` inside `cmd`
+
+A task can freely use any global it does not override. A global that is
+overridden is shadowed: there is no way to read the original value from within
+that task. Vars are static strings; use `where` for dynamic (`{ execute }`)
+values.
 
 ### Variables
 

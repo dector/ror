@@ -11,14 +11,23 @@ import (
 
 var VariableRegexp = regexp.MustCompile(`%%([a-zA-Z0-9_-]+)%%`)
 
-// ExpandCommand expands a CommandTemplate by resolving all variables
-func ExpandCommand(io io.IO, template *CommandTemplate, verbosityLevel int) (string, error) {
+// ExpandCommand expands a CommandTemplate by resolving all variables.
+// baseVars are resolved first (lowest precedence), so global and task-level
+// vars can be overridden by the template's own where blocks.
+func ExpandCommand(io io.IO, template *CommandTemplate, baseVars []WhereVariable, verbosityLevel int) (string, error) {
 	if template == nil {
 		return "", fmt.Errorf("nil command template")
 	}
 
 	// Build variable scope by processing where blocks bottom-up
 	scope := make(map[string]string)
+
+	// Base vars first (global vars, then task vars already merged by the caller)
+	for _, variable := range baseVars {
+		if err := expandVariable(io, variable, scope, verbosityLevel); err != nil {
+			return "", err
+		}
+	}
 
 	for _, variable := range template.Variables {
 		if err := expandVariable(io, variable, scope, verbosityLevel); err != nil {

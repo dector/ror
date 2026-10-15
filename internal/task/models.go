@@ -50,10 +50,12 @@ type Task struct {
 	DependsOn       []string
 	EnvVars         map[string]string // Environment variables for the task
 	EnvDirectives   map[string]EnvDirective
+	Vars            []WhereVariable // Task-level vars, override global vars by name
 }
 
 type Project struct {
 	Tasks       *orderedmap.OrderedMap[string, Task]
-	DefaultTask string   // Task to run when no task is specified
-	DefaultArgs []string // Arguments to pass to the default task
+	DefaultTask string          // Task to run when no task is specified
+	DefaultArgs []string        // Arguments to pass to the default task
+	Vars        []WhereVariable // Global vars, lowest precedence
 }

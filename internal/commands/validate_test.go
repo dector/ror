@@ -60,6 +60,48 @@ func TestCmdValidateRejectsUnknownNode(t *testing.T) {
 	}
 }
 
+func TestCmdValidateAcceptsVars(t *testing.T) {
+	fake, std := newFakeIO(&fakeFileSystem{
+		files: map[string][]byte{
+			"ror.kdl": []byte("vars {\n  hostname \"hello\"\n}\ntask hello {\n  vars {\n    hostname \"world\"\n  }\n  cmd \"echo hi\"\n}\n"),
+		},
+	})
+
+	CmdValidate(fake, internal.Env{VerbosityLevel: task.VerbosityNormal}, []string{"ror.kdl"})
+
+	if std.exited {
+		t.Fatalf("expected no exit, got exit code %d", std.exitCode)
+	}
+}
+
+func TestCmdValidateRejectsBadVars(t *testing.T) {
+	cases := []struct {
+		name string
+		kdl  string
+		want string
+	}{
+		{"duplicate", "vars {\n  a \"1\"\n  a \"2\"\n}\n", "duplicate vars entry"},
+		{"missing value", "vars {\n  a\n}\n", "requires exactly one value"},
+		{"property form", "vars {\n  a \"1\" b=\"2\"\n}\n", "must be a name and a single value"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			fake, std := newFakeIO(&fakeFileSystem{
+				files: map[string][]byte{"ror.kdl": []byte(tc.kdl)},
+			})
+
+			CmdValidate(fake, internal.Env{VerbosityLevel: task.VerbosityNormal}, []string{"ror.kdl"})
+
+			if !std.exited || std.exitCode != 1 {
+				t.Fatalf("expected exit code 1, got exited=%v code=%d", std.exited, std.exitCode)
+			}
+			if !bytes.Contains(std.stderr.Bytes(), []byte(tc.want)) {
+				t.Errorf("expected %q, got %q", tc.want, std.stderr.String())
+			}
+		})
+	}
+}
+
 func TestCmdValidateMissingFile(t *testing.T) {
 	fake, std := newFakeIO(&fakeFileSystem{})
 

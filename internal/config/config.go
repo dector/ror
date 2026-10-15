@@ -41,6 +41,8 @@ func ParseProject(io io.IO, filename string) task.Project {
 			if config.DefaultTask == "" {
 				panic("default node requires a 'task' property")
 			}
+		} else if node.Name == "vars" {
+			config.Vars = parseVarsBlock(node)
 		} else {
 			// fmt.Printf("[DEBUG] Found task node: %+v\n", node.Name)
 			// fmt.Printf("[DEBUG] Found task node: %+v\n", node)
@@ -78,6 +80,8 @@ func ParseProject(io io.IO, filename string) task.Project {
 						if len(child.Arguments) > 0 {
 							parsedTask.Description = child.Arguments[0].Value
 						}
+					case "vars":
+						parsedTask.Vars = parseVarsBlock(child)
 					case "depends":
 						if child.Children != nil {
 							for _, dep := range child.Children {
@@ -156,6 +160,38 @@ func CheckTaskfileExists(io io.IO) bool {
 
 	_, err := io.Files().Stat("Taskfile.yml")
 	return err == nil
+}
+
+// parseVarsBlock parses a 'vars' block into a list of static variables.
+// Each child is a variable: the node name is the variable name and the single
+// argument is its value, e.g. `hostname "hello"`.
+func parseVarsBlock(node kdly.Node) []task.WhereVariable {
+	if len(node.Arguments) > 0 || len(node.Properties) > 0 {
+		panic("vars block must not have arguments or properties")
+	}
+
+	vars := make([]task.WhereVariable, 0, len(node.Children))
+	seen := make(map[string]bool, len(node.Children))
+	for _, child := range node.Children {
+		if len(child.Properties) > 0 || len(child.Children) > 0 {
+			panic(fmt.Sprintf("vars entry '%s' must be a name and a single value", child.Name))
+		}
+		if len(child.Arguments) != 1 {
+			panic(fmt.Sprintf("vars entry '%s' requires exactly one value", child.Name))
+		}
+		if seen[child.Name] {
+			panic(fmt.Sprintf("duplicate vars entry: %s", child.Name))
+		}
+		seen[child.Name] = true
+
+		vars = append(vars, task.WhereVariable{
+			Name:  child.Name,
+			Value: child.Arguments[0].Value,
+			Type:  task.WhereTypeStr,
+		})
+	}
+
+	return vars
 }
 
 // parseCmdNode parses a cmd node and returns either a simple command or a CommandTemplate

@@ -30,6 +30,15 @@ func ExportTaskfile(io io.IO, project task.Project) {
 
 	fmt.Fprintln(&buf, "version: '3'")
 	fmt.Fprintln(&buf, "")
+
+	if len(project.Vars) > 0 {
+		fmt.Fprintln(&buf, "vars:")
+		for _, v := range project.Vars {
+			fmt.Fprintf(&buf, "  %s: %s\n", v.Name, fmt.Sprintf("%q", convertRorToTaskfileVar(v.Value)))
+		}
+		fmt.Fprintln(&buf, "")
+	}
+
 	fmt.Fprintln(&buf, "tasks:")
 
 	// Iterate in order as defined in ror.kdl
@@ -64,10 +73,14 @@ func ExportTaskfile(io io.IO, project task.Project) {
 		cmd := t.Command
 		vars := make(map[string]task.WhereVariable)
 
+		// Task-level vars override global vars by name in Taskfile semantics too.
+		collectVariables(t.Vars, vars)
+
 		if t.CommandTemplate != nil {
-			cmd = convertRorToTaskfileVar(t.CommandTemplate.Template)
+			cmd = t.CommandTemplate.Template
 			collectVariables(t.CommandTemplate.Variables, vars)
 		}
+		cmd = convertRorToTaskfileVar(cmd)
 
 		if len(vars) > 0 {
 			fmt.Fprintln(&buf, "    vars:")
