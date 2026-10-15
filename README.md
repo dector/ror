@@ -117,6 +117,23 @@ task build {
 
 KDL v2 requires child directives on separate lines (or separated with semicolons).
 
+Env values may reference global and task `vars` with `%%name%%`. Expansion
+happens before `expose`/`execute` handling, so it works for plain, exposed and
+executed values alike:
+
+```kdl
+vars { version "1.2.3" }
+
+task build {
+  env APP_VERSION="%%version%%"
+  env REVISION="git rev-parse --short HEAD" {
+    expose
+    execute
+  }
+  cmd "./build.sh"
+}
+```
+
 ### Vars
 
 A `vars` block defines named string values. It can be placed at the top level
@@ -152,6 +169,10 @@ A task can freely use any global it does not override. A global that is
 overridden is shadowed: there is no way to read the original value from within
 that task. Vars are static strings; use `where` for dynamic (`{ execute }`)
 values.
+
+Vars are expanded in `cmd`, `description` and `env` values using the same
+`%%variable_name%%` syntax. No extra directive is needed. An unknown name is
+left as-is so a command can still see it literally.
 
 ### Variables
 

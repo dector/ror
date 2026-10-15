@@ -20,13 +20,9 @@ func ExpandCommand(io io.IO, template *CommandTemplate, baseVars []WhereVariable
 	}
 
 	// Build variable scope by processing where blocks bottom-up
-	scope := make(map[string]string)
-
-	// Base vars first (global vars, then task vars already merged by the caller)
-	for _, variable := range baseVars {
-		if err := expandVariable(io, variable, scope, verbosityLevel); err != nil {
-			return "", err
-		}
+	scope, err := baseScope(io, baseVars, verbosityLevel)
+	if err != nil {
+		return "", err
 	}
 
 	for _, variable := range template.Variables {
@@ -50,6 +46,40 @@ func ExpandCommand(io io.IO, template *CommandTemplate, baseVars []WhereVariable
 	}
 
 	return result, nil
+}
+
+// baseScope resolves base vars into a name->value scope. Later vars override
+// earlier ones, so callers pass global vars first and task vars after.
+func baseScope(io io.IO, baseVars []WhereVariable, verbosityLevel int) (map[string]string, error) {
+	scope := make(map[string]string)
+	for _, variable := range baseVars {
+		if err := expandVariable(io, variable, scope, verbosityLevel); err != nil {
+			return nil, err
+		}
+	}
+	return scope, nil
+}
+
+// VarsScope builds a flat name->value scope from vars. Later entries win.
+// It is meant for static vars, which never run shell commands.
+func VarsScope(vars []WhereVariable) map[string]string {
+	scope := make(map[string]string, len(vars))
+	for _, v := range vars {
+		scope[v.Name] = v.Value
+	}
+	return scope
+}
+
+// Substitute replaces %%name%% in text using scope and leaves unknown names
+// as-is. Unlike the cmd expansion it never reports warnings; it is meant for
+// static text such as descriptions and env values.
+func Substitute(text string, scope map[string]string) string {
+	return VariableRegexp.ReplaceAllStringFunc(text, func(match string) string {
+		if value, ok := scope[match[2:len(match)-2]]; ok {
+			return value
+		}
+		return match
+	})
 }
 
 // expandVariable recursively expands a variable and adds it to scope

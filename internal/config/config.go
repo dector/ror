@@ -123,6 +123,21 @@ func ParseProject(io io.IO, filename string) task.Project {
 		}
 	}
 
+	// Expand descriptions and env values now that all global and task vars are
+	// known. Vars are static strings, so this needs no shell execution.
+	for pair := config.Tasks.Oldest(); pair != nil; pair = pair.Next() {
+		parsedTask := pair.Value
+		vars := append(append([]task.WhereVariable{}, config.Vars...), parsedTask.Vars...)
+		scope := task.VarsScope(vars)
+
+		parsedTask.Description = task.Substitute(parsedTask.Description, scope)
+		for key, value := range parsedTask.EnvVars {
+			parsedTask.EnvVars[key] = task.Substitute(value, scope)
+		}
+
+		config.Tasks.Set(pair.Key, parsedTask)
+	}
+
 	return config
 }
 

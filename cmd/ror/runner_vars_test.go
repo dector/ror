@@ -96,3 +96,54 @@ task test { cmd "printf '%s' \"%%missing%%\" > __OUT__" }
 		t.Fatalf("got %q, want %q", got, "%%missing%%")
 	}
 }
+
+func TestVarsInDescription(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "ror.kdl")
+	content := `
+vars { hostname "hello"
+       domain "example.com" }
+task test {
+  description "Greets %%hostname%% at %%domain%%"
+  vars { hostname "world" }
+  cmd "true"
+}
+`
+	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+		t.Fatal(err)
+	}
+	io := rorio.NewIO()
+	project := config.ParseProject(io, path)
+	task, _ := project.Tasks.Get("test")
+	if want := "Greets world at example.com"; task.Description != want {
+		t.Fatalf("got %q, want %q", task.Description, want)
+	}
+}
+
+func TestVarsInEnv(t *testing.T) {
+	got := runVarsTask(t, `
+vars { hostname "hello" }
+task test {
+  vars { hostname "world" }
+  env GREETING="hi %%hostname%%"
+  cmd "printf '%s' \"$GREETING\" > __OUT__"
+}
+`)
+	if got != "hi world" {
+		t.Fatalf("got %q, want %q", got, "hi world")
+	}
+}
+
+func TestVarsInEnvExecute(t *testing.T) {
+	got := runVarsTask(t, `
+vars { who "world" }
+task test {
+  env GREETING="printf 'hi %%who%%'" {
+    execute
+  }
+  cmd "printf '%s' \"$GREETING\" > __OUT__"
+}
+`)
+	if got != "hi world" {
+		t.Fatalf("got %q, want %q", got, "hi world")
+	}
+}
