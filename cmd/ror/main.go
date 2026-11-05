@@ -230,6 +230,10 @@ func execute(io io.IO, ctx internal.Context) {
 	if ctx.Env.VerbosityLevel >= task.VerbosityDebug {
 		fmt.Fprintf(io.Std().Stderr(), "[DEBUG] Choosen task: '%s'\n", ctx.Args.TaskName)
 	}
+	if slices.Contains(ctx.Args.RorArgs, "-R") {
+		repeatTasks(io, ctx)
+		return
+	}
 	if err := runTaskWithDependencies(io, ctx); err != nil {
 		printTaskError(io, ctx, err)
 		io.Std().Exit(1)
@@ -307,6 +311,7 @@ func printUsage(io io.IO, env internal.Env) {
 
 	io.Std().Println(cyan("Flags:"))
 	io.Std().Printf("  %-25s%s\n", yellow("+list"), "List all available tasks")
+	io.Std().Printf("  %-25s%s\n", yellow("-R"), "Repeat task; Ctrl+C restarts, twice within 400ms exits")
 	io.Std().Printf("  %-25s%s\n", yellow("--export-taskfile"), "Export ror.kdl to Taskfile.yml")
 	io.Std().Printf("  %-25s%s\n", yellow("-s, --silent"), "Silent mode (no output)")
 	io.Std().Printf("  %-25s%s\n", yellow("-q, --quiet"), "Quiet mode (errors only)")

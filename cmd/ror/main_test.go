@@ -14,6 +14,16 @@ func TestParseArgumentsCommandAliases(t *testing.T) {
 		want internal.ParsedArgs
 	}{
 		{
+			name: "repeat flag before task",
+			args: []string{"-R", "foo", "arg"},
+			want: internal.ParsedArgs{RorArgs: []string{"-R"}, TaskName: "foo", TaskArgs: []string{"arg"}},
+		},
+		{
+			name: "repeat flag after task remains a task argument",
+			args: []string{"foo", "-R"},
+			want: internal.ParsedArgs{TaskName: "foo", TaskArgs: []string{"-R"}},
+		},
+		{
 			name: "+init becomes the init command",
 			args: []string{"+init"},
 			want: internal.ParsedArgs{Command: "init", TaskArgs: []string{}},
