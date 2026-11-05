@@ -231,15 +231,19 @@ func execute(io io.IO, ctx internal.Context) {
 		fmt.Fprintf(io.Std().Stderr(), "[DEBUG] Choosen task: '%s'\n", ctx.Args.TaskName)
 	}
 	if err := runTaskWithDependencies(io, ctx); err != nil {
-		var notFound *task.TaskNotFoundError
-		if errors.As(err, &notFound) {
-			printUnknownTask(io, ctx, notFound.Name)
-			io.Std().Exit(1)
-		}
-		red := color.New(color.FgRed, color.Bold).SprintFunc()
-		fmt.Fprintf(io.Std().Stderr(), "%s %v\n", red("Error:"), err)
+		printTaskError(io, ctx, err)
 		io.Std().Exit(1)
 	}
+}
+
+func printTaskError(io io.IO, ctx internal.Context, err error) {
+	var notFound *task.TaskNotFoundError
+	if errors.As(err, &notFound) {
+		printUnknownTask(io, ctx, notFound.Name)
+		return
+	}
+	red := color.New(color.FgRed, color.Bold).SprintFunc()
+	fmt.Fprintf(io.Std().Stderr(), "%s %v\n", red("Error:"), err)
 }
 
 // printVersion reports build information. It respects verbosity: silent and
