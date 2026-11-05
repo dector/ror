@@ -19,10 +19,36 @@ ror [flags] [task] [task args]
 
 ## Flags
 
+-   `-R`: Repeat a task (see below).
 -   `--export-taskfile`: Export `ror.kdl` to `Taskfile.yml` (for compatibility with [Task](https://taskfile.dev/)).
 -   `-s`, `--silent`: Silent mode (no output).
 -   `-v`: Verbose output.
 -   `-vvv`: Very verbose output.
+
+## Repeat mode
+
+```bash
+ror -R foo
+```
+
+- Success repeats immediately, including dependencies and dynamic `where`/env commands.
+- Failure prints the usual error once, then waits for Ctrl+C to request a restart.
+- The first Ctrl+C interrupts the current execution and starts a **400ms** window immediately.
+- A second Ctrl+C within that window exits with status **130**, even during shutdown.
+- Otherwise, execution restarts after both the window and the old execution have finished.
+
+Shutdown sends SIGINT to the execution's process group, then SIGKILL after at most
+2 seconds. A second Ctrl+C forces cleanup without waiting for that grace period.
+Background processes in the group are also cleaned up when a command finishes.
+
+Configuration is loaded once. There is no file watching or configuration reload.
+Put `-R` before the task name; task arguments and verbosity flags work as usual.
+Without a selected/default task, ror still lists tasks rather than repeating the list.
+
+Repeat mode requires Unix process groups and is intended for non-interactive tasks.
+Commands run outside the terminal's foreground group, so interactive terminal reads
+and job control are not supported. Processes that deliberately detach into another
+session or process group cannot be managed by ror.
 
 ## Commands
 
