@@ -230,6 +230,15 @@ func execute(io io.IO, ctx internal.Context) {
 	if ctx.Env.VerbosityLevel >= task.VerbosityDebug {
 		fmt.Fprintf(io.Std().Stderr(), "[DEBUG] Choosen task: '%s'\n", ctx.Args.TaskName)
 	}
+	if ctx.Project.DotenvFiles != nil {
+		taskIO, err := withDotenv(io, configFile, ctx.Project.DotenvFiles)
+		if err != nil {
+			printTaskError(io, ctx, err)
+			io.Std().Exit(1)
+			return
+		}
+		io = taskIO
+	}
 	if slices.Contains(ctx.Args.RorArgs, "-R") {
 		repeatTasks(io, ctx)
 		return

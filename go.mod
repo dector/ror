@@ -5,6 +5,7 @@ go 1.25.4
 require (
 	github.com/dector/kdly v0.0.0-20260216085240-bad894b0852c
 	github.com/fatih/color v1.18.0
+	github.com/joho/godotenv v1.5.1
 	github.com/wk8/go-ordered-map/v2 v2.1.8
 )
 

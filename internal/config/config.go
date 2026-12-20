@@ -43,6 +43,19 @@ func ParseProject(io io.IO, filename string) task.Project {
 			}
 		} else if node.Name == "vars" {
 			config.Vars = parseVarsBlock(node)
+		} else if node.Name == "use" {
+			if len(node.Arguments) != 1 || len(node.Properties) != 0 {
+				panic("use requires one plugin name and no properties")
+			}
+			switch name := node.Arguments[0].Value; name {
+			case "dotenv":
+				if config.DotenvFiles != nil {
+					panic("duplicate plugin: dotenv")
+				}
+				config.DotenvFiles = parseDotenvFiles(node)
+			default:
+				panic(fmt.Sprintf("unknown plugin: %s", name))
+			}
 		} else {
 			// fmt.Printf("[DEBUG] Found task node: %+v\n", node.Name)
 			// fmt.Printf("[DEBUG] Found task node: %+v\n", node)
@@ -157,6 +170,27 @@ func ValidateProject(io io.IO, filename string) (err error) {
 
 	_ = ParseProject(io, filename)
 	return nil
+}
+
+func parseDotenvFiles(node kdly.Node) []string {
+	if len(node.Children) == 0 {
+		return []string{".env", ".env.local"}
+	}
+	if len(node.Children) != 1 || node.Children[0].Name != "files" {
+		panic("use dotenv accepts only a single files node")
+	}
+	files := node.Children[0]
+	if len(files.Arguments) == 0 || len(files.Properties) != 0 || len(files.Children) != 0 {
+		panic("dotenv files requires one or more paths and no properties or children")
+	}
+	paths := make([]string, 0, len(files.Arguments))
+	for _, arg := range files.Arguments {
+		if arg.Value == "" {
+			panic("dotenv file path must not be empty")
+		}
+		paths = append(paths, arg.Value)
+	}
+	return paths
 }
 
 func readProject(io io.IO, filename string) (*kdly.Document, error) {

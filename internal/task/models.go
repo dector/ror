@@ -58,4 +58,5 @@ type Project struct {
 	DefaultTask string          // Task to run when no task is specified
 	DefaultArgs []string        // Arguments to pass to the default task
 	Vars        []WhereVariable // Global vars, lowest precedence
+	DotenvFiles []string        // Ordered files; nil means the plugin is disabled
 }
